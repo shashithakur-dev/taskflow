@@ -13,6 +13,7 @@ import {
 
 import Tasks from "./pages/Tasks";
 import Analytics from "./pages/Analytics";
+import Team from "./pages/Team";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import ProjectCard from "./components/ProjectCard";
@@ -480,11 +481,15 @@ function App() {
           <Analytics projects={projects} tasks={tasks} />
         )}
 
+        {/* Team */}
+        {activePage === "Team" && <Team />}
+
         {/* Other Pages */}
         {activePage !== "Dashboard" &&
           activePage !== "My Tasks" &&
           activePage !== "Projects" &&
-          activePage !== "Analytics" && (
+          activePage !== "Analytics" &&
+          activePage !== "Team" && (
             <div className="mt-8 rounded-2xl bg-white p-8">
               <h1 className="text-2xl font-bold text-slate-900">
                 {activePage}

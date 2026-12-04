@@ -12,8 +12,12 @@ import {
   Clock,
 } from "lucide-react";
 
-function Topbar() {
-  const [search, setSearch] = useState("");
+interface TopbarProps {
+  search: string;
+  onSearchChange: (value: string) => void;
+}
+
+function Topbar({ search, onSearchChange }: TopbarProps) {
   const [activeDropdown, setActiveDropdown] = useState<
     "notifications" | "profile" | null
   >(null);
@@ -76,12 +80,8 @@ function Topbar() {
   const handleProfileAction = (action: string) => {
     setActiveDropdown(null);
 
-    if (action === "Settings") {
-      window.alert("Settings page will be available soon.");
-    }
-
-    if (action === "My Profile") {
-      window.alert("Profile page will be available soon.");
+    if (action === "Settings" || action === "My Profile") {
+      window.alert(`${action} page will be available soon.`);
     }
 
     if (action === "Logout") {
@@ -90,7 +90,9 @@ function Topbar() {
       );
 
       if (confirmed) {
-        window.alert("Logout functionality will be connected with authentication.");
+        window.alert(
+          "Logout functionality will be connected with authentication."
+        );
       }
     }
   };
@@ -100,7 +102,7 @@ function Topbar() {
       ref={dropdownRef}
       className="relative mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
     >
-      {/* Search */}
+      {/* Global Search */}
       <div className="relative w-full sm:max-w-md">
         <Search
           size={19}
@@ -110,14 +112,14 @@ function Topbar() {
         <input
           type="text"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search anything..."
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search projects and tasks..."
           className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-10 text-sm outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
         />
 
         {search && (
           <button
-            onClick={() => setSearch("")}
+            onClick={() => onSearchChange("")}
             aria-label="Clear search"
             className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
           >
@@ -141,7 +143,6 @@ function Topbar() {
             className="relative rounded-xl border border-slate-200 bg-white p-3 transition hover:bg-slate-50"
           >
             <Bell size={20} className="text-slate-600" />
-
             <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
           </button>
 
@@ -211,7 +212,6 @@ function Topbar() {
               <p className="text-sm font-semibold text-slate-800">
                 Shashi Thakur
               </p>
-
               <p className="text-xs text-slate-500">
                 Administrator
               </p>

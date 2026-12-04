@@ -33,6 +33,11 @@ interface Task {
   comments: Comment[];
 }
 
+interface TasksProps {
+  searchTerm: string;
+  onSearchChange: (value: string) => void;
+}
+
 type PriorityFilter = "All" | "High" | "Medium" | "Low";
 type DueFilter = "All" | "Overdue" | "Due Soon" | "Upcoming";
 type SortOption = "Newest" | "Oldest" | "Due Date";
@@ -70,8 +75,7 @@ const initialTasks: Task[] = [
   },
 ];
 
-function Tasks() {
-  // Tasks State
+function Tasks({ searchTerm, onSearchChange }: TasksProps) {
   const [tasks, setTasks] = useState<Task[]>(() => {
     try {
       const savedTasks = localStorage.getItem("taskflow_tasks");
@@ -106,9 +110,6 @@ function Tasks() {
 
   const [sortBy, setSortBy] = useState<SortOption>("Newest");
 
-  const [search, setSearch] = useState("");
-
-  // Task Statistics
   const totalTasks = tasks.length;
 
   const completedTasks = tasks.filter(
@@ -192,9 +193,7 @@ function Tasks() {
   ) => {
     setTasks((previousTasks) =>
       previousTasks.map((task) =>
-        task.id === id
-          ? { ...task, status: newStatus }
-          : task
+        task.id === id ? { ...task, status: newStatus } : task
       )
     );
 
@@ -274,13 +273,10 @@ function Tasks() {
     switch (priority) {
       case "High":
         return "bg-red-100 text-red-700";
-
       case "Medium":
         return "bg-yellow-100 text-yellow-700";
-
       case "Low":
         return "bg-green-100 text-green-700";
-
       default:
         return "bg-gray-100 text-gray-700";
     }
@@ -293,17 +289,15 @@ function Tasks() {
 
     const due = new Date(`${dueDate}T00:00:00`);
 
-    if (due < today) {
-      return "Overdue";
-    }
+    if (Number.isNaN(due.getTime())) return "Upcoming";
+
+    if (due < today) return "Overdue";
 
     const difference =
       (due.getTime() - today.getTime()) /
       (1000 * 60 * 60 * 24);
 
-    if (difference <= 2) {
-      return "Due Soon";
-    }
+    if (difference <= 2) return "Due Soon";
 
     return "Upcoming";
   }
@@ -313,16 +307,14 @@ function Tasks() {
     switch (status) {
       case "Overdue":
         return "bg-red-50 text-red-600";
-
       case "Due Soon":
         return "bg-orange-50 text-orange-600";
-
       default:
         return "bg-blue-50 text-blue-600";
     }
   };
 
-  // Filter and Search Tasks
+  // Filter, Search and Sort Tasks
   const filteredTasks = tasks
     .filter((task) => {
       const matchesStatus =
@@ -337,15 +329,14 @@ function Tasks() {
       const dueStatus = getDueDateStatus(task.dueDate);
 
       const matchesDueDate =
-        dueFilter === "All" ||
-        dueStatus === dueFilter;
+        dueFilter === "All" || dueStatus === dueFilter;
 
-      const searchTerm = search.toLowerCase().trim();
+      const search = searchTerm.toLowerCase().trim();
 
       const matchesSearch =
-        task.title.toLowerCase().includes(searchTerm) ||
-        task.description.toLowerCase().includes(searchTerm) ||
-        task.project.toLowerCase().includes(searchTerm);
+        task.title.toLowerCase().includes(search) ||
+        task.description.toLowerCase().includes(search) ||
+        task.project.toLowerCase().includes(search);
 
       return (
         matchesStatus &&
@@ -355,13 +346,8 @@ function Tasks() {
       );
     })
     .sort((a, b) => {
-      if (sortBy === "Newest") {
-        return b.id - a.id;
-      }
-
-      if (sortBy === "Oldest") {
-        return a.id - b.id;
-      }
+      if (sortBy === "Newest") return b.id - a.id;
+      if (sortBy === "Oldest") return a.id - b.id;
 
       return (
         new Date(a.dueDate).getTime() -
@@ -369,9 +355,10 @@ function Tasks() {
       );
     });
 
-  // Save Tasks to localStorage
+  // Save Tasks and Notify Dashboard
   useEffect(() => {
     localStorage.setItem("taskflow_tasks", JSON.stringify(tasks));
+    window.dispatchEvent(new Event("taskflow-tasks-updated"));
   }, [tasks]);
 
   // Close Modal
@@ -380,13 +367,13 @@ function Tasks() {
     setEditingTask(null);
   };
 
-  // Reset All Filters
+  // Reset Filters
   const handleResetFilters = () => {
     setFilter("All");
     setPriorityFilter("All");
     setDueFilter("All");
     setSortBy("Newest");
-    setSearch("");
+    onSearchChange("");
   };
 
   // Task Details Page
@@ -532,7 +519,7 @@ function Tasks() {
         ))}
       </div>
 
-      {/* Search and Advanced Filters */}
+      {/* Shared Search and Advanced Filters */}
       <div className="mb-5 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
         <div className="mb-4">
           <div className="relative">
@@ -544,15 +531,14 @@ function Tasks() {
             <input
               type="text"
               placeholder="Search by task, description or project..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchTerm}
+              onChange={(e) => onSearchChange(e.target.value)}
               className="w-full rounded-lg border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Priority Filter */}
           <div>
             <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500">
               Priority
@@ -572,7 +558,6 @@ function Tasks() {
             </select>
           </div>
 
-          {/* Due Date Filter */}
           <div>
             <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500">
               Due Date
@@ -592,7 +577,6 @@ function Tasks() {
             </select>
           </div>
 
-          {/* Sorting */}
           <div>
             <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500">
               <span className="inline-flex items-center gap-1">
@@ -667,7 +651,6 @@ function Tasks() {
 
                 <div className="mt-5 flex flex-col justify-between gap-4 border-t border-gray-100 pt-4 sm:flex-row sm:items-center">
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-600">
-                    {/* Status */}
                     <div
                       className="flex items-center gap-2"
                       onClick={(e) => e.stopPropagation()}
@@ -690,7 +673,6 @@ function Tasks() {
                       </select>
                     </div>
 
-                    {/* Due Date */}
                     <div className="flex items-center gap-2">
                       <CalendarDays
                         size={15}
@@ -699,7 +681,6 @@ function Tasks() {
                       <span>{task.dueDate}</span>
                     </div>
 
-                    {/* Due Date Status */}
                     {task.status !== "Completed" && (
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-medium ${getDueDateStyle(
@@ -710,18 +691,15 @@ function Tasks() {
                       </span>
                     )}
 
-                    {/* Project */}
                     <span className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
                       {task.project}
                     </span>
 
-                    {/* Comments Count */}
                     <span className="text-xs text-gray-400">
                       {task.comments.length} Comments
                     </span>
                   </div>
 
-                  {/* Actions */}
                   <div
                     className="flex items-center gap-2"
                     onClick={(e) => e.stopPropagation()}

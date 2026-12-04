@@ -8,9 +8,11 @@ import {
   Plus,
   ArrowUpRight,
   TrendingUp,
+  Search,
 } from "lucide-react";
 
 import Tasks from "./pages/Tasks";
+import Analytics from "./pages/Analytics";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import ProjectCard from "./components/ProjectCard";
@@ -29,6 +31,9 @@ interface StoredTask {
   id: number;
   title: string;
   status: "To Do" | "In Progress" | "Completed";
+  priority?: "Low" | "Medium" | "High";
+  dueDate?: string;
+  project?: string;
 }
 
 function App() {
@@ -36,6 +41,7 @@ function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProjectIndex, setEditingProjectIndex] =
     useState<number | null>(null);
+  const [search, setSearch] = useState("");
 
   const [projects, setProjects] = useState<Project[]>(() => {
     const savedProjects = localStorage.getItem("taskflow_projects");
@@ -78,33 +84,47 @@ function App() {
 
   const [tasks, setTasks] = useState<StoredTask[]>([]);
 
-  // Save projects
   useEffect(() => {
     localStorage.setItem("taskflow_projects", JSON.stringify(projects));
   }, [projects]);
 
-  // Load task statistics from localStorage
   useEffect(() => {
     const loadTasks = () => {
       try {
         const savedTasks = localStorage.getItem("taskflow_tasks");
+        const parsedTasks = savedTasks
+          ? (JSON.parse(savedTasks) as StoredTask[])
+          : [];
 
-        if (savedTasks) {
-          const parsedTasks = JSON.parse(savedTasks) as StoredTask[];
-          setTasks(Array.isArray(parsedTasks) ? parsedTasks : []);
-        } else {
-          setTasks([]);
-        }
+        setTasks(Array.isArray(parsedTasks) ? parsedTasks : []);
       } catch {
         setTasks([]);
       }
     };
 
     loadTasks();
+
+    window.addEventListener("storage", loadTasks);
+    window.addEventListener("taskflow-tasks-updated", loadTasks);
+
+    return () => {
+      window.removeEventListener("storage", loadTasks);
+      window.removeEventListener("taskflow-tasks-updated", loadTasks);
+    };
   }, [activePage]);
 
-  // Dashboard statistics
+  const searchTerm = search.trim().toLowerCase();
+
+  const filteredProjects = projects
+    .map((project, index) => ({ project, index }))
+    .filter(({ project }) =>
+      `${project.title} ${project.description} ${project.status}`
+        .toLowerCase()
+        .includes(searchTerm)
+    );
+
   const totalTasks = tasks.length;
+
   const completedTasks = tasks.filter(
     (task) => task.status === "Completed"
   ).length;
@@ -131,7 +151,6 @@ function App() {
       project.status === "Completed" || project.progress === 100
   ).length;
 
-  // Delete project
   const handleDeleteProject = (index: number) => {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this project?"
@@ -144,19 +163,16 @@ function App() {
     );
   };
 
-  // Edit project
   const handleEditProject = (index: number) => {
     setEditingProjectIndex(index);
     setIsModalOpen(true);
   };
 
-  // Close modal
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setEditingProjectIndex(null);
   };
 
-  // Create or update project
   const handleCreateProject = (newProject: {
     title: string;
     description: string;
@@ -212,6 +228,44 @@ function App() {
     setIsModalOpen(true);
   };
 
+  const renderProjectCards = (items: typeof filteredProjects) => {
+    if (items.length === 0) {
+      return (
+        <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <Search size={36} className="mx-auto text-slate-300" />
+
+          <h3 className="mt-4 font-semibold text-slate-800">
+            {searchTerm ? "No matching projects" : "No projects yet"}
+          </h3>
+
+          <p className="mt-2 text-sm text-slate-500">
+            {searchTerm
+              ? "Try another search term."
+              : "Create your first project to get started."}
+          </p>
+
+          {!searchTerm && (
+            <button
+              onClick={openCreateModal}
+              className="mt-5 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              Create Project
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    return items.map(({ project, index }) => (
+      <ProjectCard
+        key={`${project.title}-${index}`}
+        {...project}
+        onEdit={() => handleEditProject(index)}
+        onDelete={() => handleDeleteProject(index)}
+      />
+    ));
+  };
+
   return (
     <div className="flex min-h-screen bg-slate-100">
       <Sidebar
@@ -220,12 +274,14 @@ function App() {
       />
 
       <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-        <Topbar />
+        <Topbar
+          search={search}
+          onSearchChange={setSearch}
+        />
 
         {/* Dashboard */}
         {activePage === "Dashboard" && (
           <>
-            {/* Welcome */}
             <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -246,7 +302,6 @@ function App() {
               </button>
             </div>
 
-            {/* Statistics */}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
                 <div className="flex items-center justify-between">
@@ -259,11 +314,9 @@ function App() {
                 <p className="mt-5 text-sm text-slate-500">
                   Total Projects
                 </p>
-
                 <h2 className="mt-2 text-3xl font-bold text-slate-900">
                   {projects.length}
                 </h2>
-
                 <p className="mt-2 text-xs text-slate-400">
                   {completedProjects} completed projects
                 </p>
@@ -280,11 +333,9 @@ function App() {
                 <p className="mt-5 text-sm text-slate-500">
                   Total Tasks
                 </p>
-
                 <h2 className="mt-2 text-3xl font-bold text-slate-900">
                   {totalTasks}
                 </h2>
-
                 <p className="mt-2 text-xs text-slate-400">
                   {pendingTasks} tasks remaining
                 </p>
@@ -301,11 +352,9 @@ function App() {
                 <p className="mt-5 text-sm text-slate-500">
                   Completed Tasks
                 </p>
-
                 <h2 className="mt-2 text-3xl font-bold text-slate-900">
                   {completedTasks}
                 </h2>
-
                 <p className="mt-2 text-xs text-slate-400">
                   {completionRate}% completion rate
                 </p>
@@ -319,18 +368,15 @@ function App() {
                 <p className="mt-5 text-sm text-slate-500">
                   Average Project Progress
                 </p>
-
                 <h2 className="mt-2 text-3xl font-bold text-slate-900">
                   {averageProgress}%
                 </h2>
-
                 <p className="mt-2 text-xs text-slate-400">
                   Across all projects
                 </p>
               </div>
             </div>
 
-            {/* Overall Progress */}
             <div className="mt-8 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
               <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                 <div>
@@ -360,16 +406,17 @@ function App() {
               </div>
             </div>
 
-            {/* Recent Projects */}
             <div className="mt-10">
               <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
-                    Recent Projects
+                    {searchTerm ? "Matching Projects" : "Recent Projects"}
                   </h2>
 
                   <p className="mt-1 text-sm text-slate-500">
-                    Track your team's latest work.
+                    {searchTerm
+                      ? `${filteredProjects.length} matching projects`
+                      : "Track your team's latest work."}
                   </p>
                 </div>
 
@@ -381,48 +428,26 @@ function App() {
                 </button>
               </div>
 
-              {projects.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-                  <FolderKanban
-                    size={36}
-                    className="mx-auto text-slate-300"
-                  />
-
-                  <h3 className="mt-4 font-semibold text-slate-800">
-                    No projects yet
-                  </h3>
-
-                  <p className="mt-2 text-sm text-slate-500">
-                    Create your first project to get started.
-                  </p>
-
-                  <button
-                    onClick={openCreateModal}
-                    className="mt-5 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-                  >
-                    Create Project
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                  {projects.slice(0, 6).map((project, index) => (
-                    <ProjectCard
-                      key={`${project.title}-${index}`}
-                      {...project}
-                      onEdit={() => handleEditProject(index)}
-                      onDelete={() => handleDeleteProject(index)}
-                    />
-                  ))}
-                </div>
-              )}
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                {renderProjectCards(
+                  searchTerm
+                    ? filteredProjects
+                    : filteredProjects.slice(0, 6)
+                )}
+              </div>
             </div>
           </>
         )}
 
-        {/* Tasks Page */}
-        {activePage === "My Tasks" && <Tasks />}
+        {/* Tasks */}
+        {activePage === "My Tasks" && (
+          <Tasks
+            searchTerm={search}
+            onSearchChange={setSearch}
+          />
+        )}
 
-        {/* Projects Page */}
+        {/* Projects */}
         {activePage === "Projects" && (
           <div>
             <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -431,7 +456,7 @@ function App() {
                   All Projects
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
-                  Manage and track all your projects.
+                  {filteredProjects.length} projects found
                 </p>
               </div>
 
@@ -444,34 +469,26 @@ function App() {
               </button>
             </div>
 
-            {projects.length === 0 ? (
-              <p className="rounded-xl bg-white p-8 text-center text-slate-500">
-                No projects available.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                {projects.map((project, index) => (
-                  <ProjectCard
-                    key={`${project.title}-${index}`}
-                    {...project}
-                    onEdit={() => handleEditProject(index)}
-                    onDelete={() => handleDeleteProject(index)}
-                  />
-                ))}
-              </div>
-            )}
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {renderProjectCards(filteredProjects)}
+            </div>
           </div>
+        )}
+
+        {/* Analytics */}
+        {activePage === "Analytics" && (
+          <Analytics projects={projects} tasks={tasks} />
         )}
 
         {/* Other Pages */}
         {activePage !== "Dashboard" &&
           activePage !== "My Tasks" &&
-          activePage !== "Projects" && (
+          activePage !== "Projects" &&
+          activePage !== "Analytics" && (
             <div className="mt-8 rounded-2xl bg-white p-8">
               <h1 className="text-2xl font-bold text-slate-900">
                 {activePage}
               </h1>
-
               <p className="mt-2 text-slate-500">
                 This page is coming soon.
               </p>
@@ -479,7 +496,6 @@ function App() {
           )}
       </main>
 
-      {/* Create / Edit Project Modal */}
       <CreateProjectModal
         isOpen={isModalOpen}
         onClose={handleCloseModal}

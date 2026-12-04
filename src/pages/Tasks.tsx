@@ -1,6 +1,17 @@
 
 import TaskDetails from "../components/TaskDetails";
-import { Plus, Trash2, Pencil } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  Search,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  AlertCircle,
+  ArrowUpDown,
+  ListFilter,
+} from "lucide-react";
 import { useState, useEffect } from "react";
 import CreateTaskModal from "../components/CreateTaskModal";
 
@@ -21,6 +32,10 @@ interface Task {
   project: string;
   comments: Comment[];
 }
+
+type PriorityFilter = "All" | "High" | "Medium" | "Low";
+type DueFilter = "All" | "Overdue" | "Due Soon" | "Upcoming";
+type SortOption = "Newest" | "Oldest" | "Due Date";
 
 const initialTasks: Task[] = [
   {
@@ -84,6 +99,13 @@ function Tasks() {
     "All" | "Pending" | "Completed"
   >("All");
 
+  const [priorityFilter, setPriorityFilter] =
+    useState<PriorityFilter>("All");
+
+  const [dueFilter, setDueFilter] = useState<DueFilter>("All");
+
+  const [sortBy, setSortBy] = useState<SortOption>("Newest");
+
   const [search, setSearch] = useState("");
 
   // Task Statistics
@@ -96,6 +118,21 @@ function Tasks() {
   const pendingTasks = tasks.filter(
     (task) => task.status !== "Completed"
   ).length;
+
+  const inProgressTasks = tasks.filter(
+    (task) => task.status === "In Progress"
+  ).length;
+
+  const overdueTasks = tasks.filter(
+    (task) =>
+      task.status !== "Completed" &&
+      getDueDateStatus(task.dueDate) === "Overdue"
+  ).length;
+
+  const completionPercentage =
+    totalTasks > 0
+      ? Math.round((completedTasks / totalTasks) * 100)
+      : 0;
 
   // Create or Update Task
   const handleCreateTask = (
@@ -168,6 +205,64 @@ function Tasks() {
     );
   };
 
+  // Add Comment
+  const handleAddComment = (commentText: string) => {
+    if (!selectedTask || !commentText.trim()) return;
+
+    const newComment: Comment = {
+      id: Date.now(),
+      text: commentText.trim(),
+      author: "You",
+      createdAt: new Date().toISOString(),
+    };
+
+    setTasks((previousTasks) =>
+      previousTasks.map((task) =>
+        task.id === selectedTask.id
+          ? {
+              ...task,
+              comments: [...task.comments, newComment],
+            }
+          : task
+      )
+    );
+
+    setSelectedTask((previousTask) =>
+      previousTask
+        ? {
+            ...previousTask,
+            comments: [...previousTask.comments, newComment],
+          }
+        : null
+    );
+  };
+
+  // Delete Comment
+  const handleDeleteComment = (commentId: number) => {
+    if (!selectedTask) return;
+
+    const updatedComments = selectedTask.comments.filter(
+      (comment) => comment.id !== commentId
+    );
+
+    setTasks((previousTasks) =>
+      previousTasks.map((task) =>
+        task.id === selectedTask.id
+          ? { ...task, comments: updatedComments }
+          : task
+      )
+    );
+
+    setSelectedTask((previousTask) =>
+      previousTask
+        ? {
+            ...previousTask,
+            comments: updatedComments,
+          }
+        : null
+    );
+  };
+
   // Edit Task
   const handleEditTask = (task: Task) => {
     setEditingTask(task);
@@ -192,7 +287,7 @@ function Tasks() {
   };
 
   // Due Date Status
-  const getDueDateStatus = (dueDate: string) => {
+  function getDueDateStatus(dueDate: string) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -211,24 +306,68 @@ function Tasks() {
     }
 
     return "Upcoming";
+  }
+
+  // Due Date Colors
+  const getDueDateStyle = (status: string) => {
+    switch (status) {
+      case "Overdue":
+        return "bg-red-50 text-red-600";
+
+      case "Due Soon":
+        return "bg-orange-50 text-orange-600";
+
+      default:
+        return "bg-blue-50 text-blue-600";
+    }
   };
 
   // Filter and Search Tasks
-  const filteredTasks = tasks.filter((task) => {
-    const matchesFilter =
-      filter === "All" ||
-      (filter === "Pending" && task.status !== "Completed") ||
-      (filter === "Completed" && task.status === "Completed");
+  const filteredTasks = tasks
+    .filter((task) => {
+      const matchesStatus =
+        filter === "All" ||
+        (filter === "Pending" && task.status !== "Completed") ||
+        (filter === "Completed" && task.status === "Completed");
 
-    const searchTerm = search.toLowerCase().trim();
+      const matchesPriority =
+        priorityFilter === "All" ||
+        task.priority === priorityFilter;
 
-    const matchesSearch =
-      task.title.toLowerCase().includes(searchTerm) ||
-      task.description.toLowerCase().includes(searchTerm) ||
-      task.project.toLowerCase().includes(searchTerm);
+      const dueStatus = getDueDateStatus(task.dueDate);
 
-    return matchesFilter && matchesSearch;
-  });
+      const matchesDueDate =
+        dueFilter === "All" ||
+        dueStatus === dueFilter;
+
+      const searchTerm = search.toLowerCase().trim();
+
+      const matchesSearch =
+        task.title.toLowerCase().includes(searchTerm) ||
+        task.description.toLowerCase().includes(searchTerm) ||
+        task.project.toLowerCase().includes(searchTerm);
+
+      return (
+        matchesStatus &&
+        matchesPriority &&
+        matchesDueDate &&
+        matchesSearch
+      );
+    })
+    .sort((a, b) => {
+      if (sortBy === "Newest") {
+        return b.id - a.id;
+      }
+
+      if (sortBy === "Oldest") {
+        return a.id - b.id;
+      }
+
+      return (
+        new Date(a.dueDate).getTime() -
+        new Date(b.dueDate).getTime()
+      );
+    });
 
   // Save Tasks to localStorage
   useEffect(() => {
@@ -239,6 +378,15 @@ function Tasks() {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setEditingTask(null);
+  };
+
+  // Reset All Filters
+  const handleResetFilters = () => {
+    setFilter("All");
+    setPriorityFilter("All");
+    setDueFilter("All");
+    setSortBy("Newest");
+    setSearch("");
   };
 
   // Task Details Page
@@ -252,18 +400,22 @@ function Tasks() {
           setIsModalOpen(true);
           setSelectedTask(null);
         }}
+        onAddComment={handleAddComment}
+        onDeleteComment={handleDeleteComment}
       />
     );
   }
 
   return (
-    <div className="p-6">
+    <div className="min-h-full bg-gray-50 p-4 sm:p-6">
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold">My Tasks</h1>
-          <p className="mt-2 text-gray-500">
-            Manage and track all your tasks.
+          <h1 className="text-2xl font-bold text-gray-900">
+            My Tasks
+          </h1>
+          <p className="mt-2 text-sm text-gray-500">
+            Manage, organize and track all your tasks.
           </p>
         </div>
 
@@ -272,7 +424,7 @@ function Tasks() {
             setEditingTask(null);
             setIsModalOpen(true);
           }}
-          className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
+          className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
         >
           <Plus size={18} />
           Create Task
@@ -280,48 +432,205 @@ function Tasks() {
       </div>
 
       {/* Task Statistics */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Total Tasks</p>
-          <h2 className="mt-2 text-2xl font-bold">{totalTasks}</h2>
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-500">Total Tasks</p>
+              <h2 className="mt-2 text-2xl font-bold text-gray-900">
+                {totalTasks}
+              </h2>
+            </div>
+            <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
+              <ListFilter size={22} />
+            </div>
+          </div>
         </div>
 
-        <div className="rounded-xl bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Completed</p>
-          <h2 className="mt-2 text-2xl font-bold">{completedTasks}</h2>
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-500">Completed</p>
+              <h2 className="mt-2 text-2xl font-bold text-gray-900">
+                {completedTasks}
+              </h2>
+            </div>
+            <div className="rounded-xl bg-green-50 p-3 text-green-600">
+              <CheckCircle2 size={22} />
+            </div>
+          </div>
         </div>
 
-        <div className="rounded-xl bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Pending</p>
-          <h2 className="mt-2 text-2xl font-bold">{pendingTasks}</h2>
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-500">In Progress</p>
+              <h2 className="mt-2 text-2xl font-bold text-gray-900">
+                {inProgressTasks}
+              </h2>
+            </div>
+            <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+              <Clock3 size={22} />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-500">Overdue</p>
+              <h2 className="mt-2 text-2xl font-bold text-gray-900">
+                {overdueTasks}
+              </h2>
+            </div>
+            <div className="rounded-xl bg-red-50 p-3 text-red-600">
+              <AlertCircle size={22} />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Filters and Search */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex gap-3">
-          {(["All", "Pending", "Completed"] as const).map((item) => (
-            <button
-              key={item}
-              onClick={() => setFilter(item)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium ${
-                filter === item
-                  ? "bg-indigo-600 text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              {item}
-            </button>
-          ))}
+      {/* Completion Progress */}
+      <div className="mb-6 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-gray-900">
+              Overall Progress
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              {completedTasks} of {totalTasks} tasks completed
+            </p>
+          </div>
+
+          <span className="text-xl font-bold text-indigo-600">
+            {completionPercentage}%
+          </span>
         </div>
 
-        <input
-          type="text"
-          placeholder="Search tasks..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm outline-none focus:border-indigo-500 sm:w-64"
-        />
+        <div className="h-3 overflow-hidden rounded-full bg-gray-100">
+          <div
+            className="h-full rounded-full bg-indigo-600 transition-all duration-500"
+            style={{ width: `${completionPercentage}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Status Filters */}
+      <div className="mb-4 flex flex-wrap gap-2">
+        {(["All", "Pending", "Completed"] as const).map((item) => (
+          <button
+            key={item}
+            onClick={() => setFilter(item)}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+              filter === item
+                ? "bg-indigo-600 text-white"
+                : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-100"
+            }`}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+
+      {/* Search and Advanced Filters */}
+      <div className="mb-5 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+        <div className="mb-4">
+          <div className="relative">
+            <Search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
+
+            <input
+              type="text"
+              placeholder="Search by task, description or project..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-lg border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Priority Filter */}
+          <div>
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Priority
+            </label>
+
+            <select
+              value={priorityFilter}
+              onChange={(e) =>
+                setPriorityFilter(e.target.value as PriorityFilter)
+              }
+              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
+            >
+              <option value="All">All Priorities</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+
+          {/* Due Date Filter */}
+          <div>
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Due Date
+            </label>
+
+            <select
+              value={dueFilter}
+              onChange={(e) =>
+                setDueFilter(e.target.value as DueFilter)
+              }
+              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
+            >
+              <option value="All">All Due Dates</option>
+              <option value="Overdue">Overdue</option>
+              <option value="Due Soon">Due Soon</option>
+              <option value="Upcoming">Upcoming</option>
+            </select>
+          </div>
+
+          {/* Sorting */}
+          <div>
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500">
+              <span className="inline-flex items-center gap-1">
+                <ArrowUpDown size={13} />
+                Sort By
+              </span>
+            </label>
+
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as SortOption)
+              }
+              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
+            >
+              <option value="Newest">Newest First</option>
+              <option value="Oldest">Oldest First</option>
+              <option value="Due Date">Due Date</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+          <p className="text-sm text-gray-500">
+            Showing{" "}
+            <span className="font-semibold text-gray-900">
+              {filteredTasks.length}
+            </span>{" "}
+            of {totalTasks} tasks
+          </p>
+
+          <button
+            onClick={handleResetFilters}
+            className="text-sm font-medium text-indigo-600 hover:text-indigo-800"
+          >
+            Reset Filters
+          </button>
+        </div>
       </div>
 
       {/* Task Cards */}
@@ -334,33 +643,36 @@ function Tasks() {
               <div
                 key={task.id}
                 onClick={() => setSelectedTask(task)}
-                className="cursor-pointer rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md"
+                className="cursor-pointer rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-indigo-200 hover:shadow-md"
               >
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold">
-                    {task.title}
-                  </h2>
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-semibold text-gray-900">
+                      {task.title}
+                    </h2>
+
+                    <p className="mt-2 text-sm leading-relaxed text-gray-500">
+                      {task.description}
+                    </p>
+                  </div>
 
                   <span
-                    className={`rounded-full px-3 py-1 text-sm ${getPriorityStyle(
+                    className={`w-fit shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${getPriorityStyle(
                       task.priority
                     )}`}
                   >
-                    {task.priority}
+                    {task.priority} Priority
                   </span>
                 </div>
 
-                <p className="mt-2 text-sm text-gray-500">
-                  {task.description}
-                </p>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
+                <div className="mt-5 flex flex-col justify-between gap-4 border-t border-gray-100 pt-4 sm:flex-row sm:items-center">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-600">
+                    {/* Status */}
                     <div
                       className="flex items-center gap-2"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <span>Status:</span>
+                      <span className="text-gray-400">Status:</span>
 
                       <select
                         value={task.status}
@@ -370,7 +682,7 @@ function Tasks() {
                             e.target.value as Task["status"]
                           )
                         }
-                        className="rounded-lg border border-gray-200 px-2 py-1 text-sm"
+                        className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs font-medium outline-none focus:border-indigo-500"
                       >
                         <option value="To Do">To Do</option>
                         <option value="In Progress">In Progress</option>
@@ -378,32 +690,45 @@ function Tasks() {
                       </select>
                     </div>
 
-                    <span>Due: {task.dueDate}</span>
+                    {/* Due Date */}
+                    <div className="flex items-center gap-2">
+                      <CalendarDays
+                        size={15}
+                        className="text-gray-400"
+                      />
+                      <span>{task.dueDate}</span>
+                    </div>
 
+                    {/* Due Date Status */}
                     {task.status !== "Completed" && (
                       <span
-                        className={`text-xs font-medium ${
-                          dueDateStatus === "Overdue"
-                            ? "text-red-600"
-                            : dueDateStatus === "Due Soon"
-                            ? "text-orange-600"
-                            : "text-gray-500"
-                        }`}
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${getDueDateStyle(
+                          dueDateStatus
+                        )}`}
                       >
                         {dueDateStatus}
                       </span>
                     )}
 
-                    <span>Project: {task.project}</span>
+                    {/* Project */}
+                    <span className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+                      {task.project}
+                    </span>
+
+                    {/* Comments Count */}
+                    <span className="text-xs text-gray-400">
+                      {task.comments.length} Comments
+                    </span>
                   </div>
 
+                  {/* Actions */}
                   <div
                     className="flex items-center gap-2"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
                       onClick={() => handleEditTask(task)}
-                      className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"
+                      className="rounded-lg p-2 text-indigo-600 transition hover:bg-indigo-50"
                       title="Edit Task"
                     >
                       <Pencil size={18} />
@@ -411,7 +736,7 @@ function Tasks() {
 
                     <button
                       onClick={() => handleDeleteTask(task.id)}
-                      className="rounded-lg p-2 text-red-500 hover:bg-red-50"
+                      className="rounded-lg p-2 text-red-500 transition hover:bg-red-50"
                       title="Delete Task"
                     >
                       <Trash2 size={18} />
@@ -422,13 +747,25 @@ function Tasks() {
             );
           })
         ) : (
-          <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-            <p className="font-semibold text-gray-700">
+          <div className="rounded-xl border border-gray-200 bg-white px-5 py-16 text-center shadow-sm">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+              <Search size={24} />
+            </div>
+
+            <h3 className="font-semibold text-gray-900">
               No tasks found
-            </p>
+            </h3>
+
             <p className="mt-2 text-sm text-gray-500">
-              Try changing your search or filter.
+              Try changing your search or filters.
             </p>
+
+            <button
+              onClick={handleResetFilters}
+              className="mt-4 text-sm font-semibold text-indigo-600 hover:text-indigo-800"
+            >
+              Clear all filters
+            </button>
           </div>
         )}
       </div>

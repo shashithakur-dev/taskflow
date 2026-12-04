@@ -1,5 +1,16 @@
+
+import { useEffect, useState } from "react";
+import {
+  FolderKanban,
+  ListTodo,
+  CheckCircle2,
+  Users,
+  Plus,
+  ArrowUpRight,
+  TrendingUp,
+} from "lucide-react";
+
 import Tasks from "./pages/Tasks";
-import { useState, useEffect } from "react";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import ProjectCard from "./components/ProjectCard";
@@ -14,12 +25,18 @@ interface Project {
   status: string;
 }
 
+interface StoredTask {
+  id: number;
+  title: string;
+  status: "To Do" | "In Progress" | "Completed";
+}
+
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingProjectIndex, setEditingProjectIndex] = useState<number | null>(null);
+  const [editingProjectIndex, setEditingProjectIndex] =
+    useState<number | null>(null);
 
-  // Load projects from localStorage
   const [projects, setProjects] = useState<Project[]>(() => {
     const savedProjects = localStorage.getItem("taskflow_projects");
 
@@ -59,10 +76,60 @@ function App() {
     ];
   });
 
-  // Save projects whenever they change
+  const [tasks, setTasks] = useState<StoredTask[]>([]);
+
+  // Save projects
   useEffect(() => {
     localStorage.setItem("taskflow_projects", JSON.stringify(projects));
   }, [projects]);
+
+  // Load task statistics from localStorage
+  useEffect(() => {
+    const loadTasks = () => {
+      try {
+        const savedTasks = localStorage.getItem("taskflow_tasks");
+
+        if (savedTasks) {
+          const parsedTasks = JSON.parse(savedTasks) as StoredTask[];
+          setTasks(Array.isArray(parsedTasks) ? parsedTasks : []);
+        } else {
+          setTasks([]);
+        }
+      } catch {
+        setTasks([]);
+      }
+    };
+
+    loadTasks();
+  }, [activePage]);
+
+  // Dashboard statistics
+  const totalTasks = tasks.length;
+  const completedTasks = tasks.filter(
+    (task) => task.status === "Completed"
+  ).length;
+
+  const pendingTasks = totalTasks - completedTasks;
+
+  const completionRate =
+    totalTasks > 0
+      ? Math.round((completedTasks / totalTasks) * 100)
+      : 0;
+
+  const averageProgress =
+    projects.length > 0
+      ? Math.round(
+          projects.reduce(
+            (total, project) => total + project.progress,
+            0
+          ) / projects.length
+        )
+      : 0;
+
+  const completedProjects = projects.filter(
+    (project) =>
+      project.status === "Completed" || project.progress === 100
+  ).length;
 
   // Delete project
   const handleDeleteProject = (index: number) => {
@@ -77,7 +144,7 @@ function App() {
     );
   };
 
-  // Open edit modal
+  // Edit project
   const handleEditProject = (index: number) => {
     setEditingProjectIndex(index);
     setIsModalOpen(true);
@@ -96,13 +163,17 @@ function App() {
     deadline: string;
     status: string;
   }) => {
-    const formattedDeadline = new Date(
-      newProject.deadline + "T00:00:00"
-    ).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
+    const parsedDeadline = new Date(
+      `${newProject.deadline}T00:00:00`
+    );
+
+    const formattedDeadline = Number.isNaN(parsedDeadline.getTime())
+      ? newProject.deadline
+      : parsedDeadline.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        });
 
     if (editingProjectIndex !== null) {
       setProjects((previousProjects) =>
@@ -136,6 +207,11 @@ function App() {
     handleCloseModal();
   };
 
+  const openCreateModal = () => {
+    setEditingProjectIndex(null);
+    setIsModalOpen(true);
+  };
+
   return (
     <div className="flex min-h-screen bg-slate-100">
       <Sidebar
@@ -143,84 +219,237 @@ function App() {
         onNavigate={setActivePage}
       />
 
-      <main className="flex-1 p-8">
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
         <Topbar />
 
-        {/* Dashboard Page */}
+        {/* Dashboard */}
         {activePage === "Dashboard" && (
           <>
-            <div className="mb-8">
-              <h1 className="text-3xl font-bold text-slate-900">
-                Welcome back!
-              </h1>
+            {/* Welcome */}
+            <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+                  Welcome back!
+                </h1>
 
-              <p className="text-slate-500 mt-2">
-                Here's what's happening with your projects today.
-              </p>
+                <p className="mt-2 text-sm text-slate-500 sm:text-base">
+                  Here's what's happening with your projects today.
+                </p>
+              </div>
+
+              <button
+                onClick={openCreateModal}
+                className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+              >
+                <Plus size={18} />
+                Create Project
+              </button>
             </div>
 
-            {/* Dashboard Statistics */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-              <div className="bg-white p-6 rounded-2xl shadow-sm">
-                <p className="text-slate-500 text-sm">Total Projects</p>
-                <h2 className="text-3xl font-bold mt-3">
-                  {projects.length + 9}
+            {/* Statistics */}
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                    <FolderKanban size={22} />
+                  </div>
+                  <ArrowUpRight size={18} className="text-slate-300" />
+                </div>
+
+                <p className="mt-5 text-sm text-slate-500">
+                  Total Projects
+                </p>
+
+                <h2 className="mt-2 text-3xl font-bold text-slate-900">
+                  {projects.length}
                 </h2>
-                <p className="text-green-600 text-sm mt-2">
-                  +2 this month
+
+                <p className="mt-2 text-xs text-slate-400">
+                  {completedProjects} completed projects
                 </p>
               </div>
 
-              <div className="bg-white p-6 rounded-2xl shadow-sm">
-                <p className="text-slate-500 text-sm">Total Tasks</p>
-                <h2 className="text-3xl font-bold mt-3">48</h2>
-                <p className="text-green-600 text-sm mt-2">
-                  +8 this week
+              <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <ListTodo size={22} />
+                  </div>
+                  <ArrowUpRight size={18} className="text-slate-300" />
+                </div>
+
+                <p className="mt-5 text-sm text-slate-500">
+                  Total Tasks
+                </p>
+
+                <h2 className="mt-2 text-3xl font-bold text-slate-900">
+                  {totalTasks}
+                </h2>
+
+                <p className="mt-2 text-xs text-slate-400">
+                  {pendingTasks} tasks remaining
                 </p>
               </div>
 
-              <div className="bg-white p-6 rounded-2xl shadow-sm">
-                <p className="text-slate-500 text-sm">Completed Tasks</p>
-                <h2 className="text-3xl font-bold mt-3">32</h2>
-                <p className="text-green-600 text-sm mt-2">
-                  67% completion
+              <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <CheckCircle2 size={22} />
+                  </div>
+                  <TrendingUp size={18} className="text-emerald-500" />
+                </div>
+
+                <p className="mt-5 text-sm text-slate-500">
+                  Completed Tasks
+                </p>
+
+                <h2 className="mt-2 text-3xl font-bold text-slate-900">
+                  {completedTasks}
+                </h2>
+
+                <p className="mt-2 text-xs text-slate-400">
+                  {completionRate}% completion rate
                 </p>
               </div>
 
-              <div className="bg-white p-6 rounded-2xl shadow-sm">
-                <p className="text-slate-500 text-sm">Team Members</p>
-                <h2 className="text-3xl font-bold mt-3">8</h2>
-                <p className="text-indigo-600 text-sm mt-2">
-                  Active members
+              <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+                  <Users size={22} />
+                </div>
+
+                <p className="mt-5 text-sm text-slate-500">
+                  Average Project Progress
+                </p>
+
+                <h2 className="mt-2 text-3xl font-bold text-slate-900">
+                  {averageProgress}%
+                </h2>
+
+                <p className="mt-2 text-xs text-slate-400">
+                  Across all projects
                 </p>
               </div>
             </div>
 
-            {/* Project Overview */}
-            <div className="mt-10">
-              <div className="flex justify-between items-center mb-6">
+            {/* Overall Progress */}
+            <div className="mt-8 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                 <div>
-                  <h2 className="text-2xl font-bold text-slate-900">
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Overall Project Progress
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Your team's progress across all projects.
+                  </p>
+                </div>
+
+                <span className="text-2xl font-bold text-indigo-600">
+                  {averageProgress}%
+                </span>
+              </div>
+
+              <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-indigo-600 transition-all duration-500"
+                  style={{ width: `${averageProgress}%` }}
+                />
+              </div>
+
+              <div className="mt-3 flex justify-between text-xs text-slate-400">
+                <span>{completedProjects} completed</span>
+                <span>{projects.length} total projects</span>
+              </div>
+            </div>
+
+            {/* Recent Projects */}
+            <div className="mt-10">
+              <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
                     Recent Projects
                   </h2>
 
-                  <p className="text-slate-500 text-sm mt-1">
+                  <p className="mt-1 text-sm text-slate-500">
                     Track your team's latest work.
                   </p>
                 </div>
 
                 <button
-                  onClick={() => {
-                    setEditingProjectIndex(null);
-                    setIsModalOpen(true);
-                  }}
-                  className="bg-indigo-600 text-white px-5 py-3 rounded-xl text-sm font-semibold hover:bg-indigo-700"
+                  onClick={() => setActivePage("Projects")}
+                  className="text-left text-sm font-semibold text-indigo-600 hover:text-indigo-700"
                 >
-                  + Create Project
+                  View all projects
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {projects.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+                  <FolderKanban
+                    size={36}
+                    className="mx-auto text-slate-300"
+                  />
+
+                  <h3 className="mt-4 font-semibold text-slate-800">
+                    No projects yet
+                  </h3>
+
+                  <p className="mt-2 text-sm text-slate-500">
+                    Create your first project to get started.
+                  </p>
+
+                  <button
+                    onClick={openCreateModal}
+                    className="mt-5 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                  >
+                    Create Project
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {projects.slice(0, 6).map((project, index) => (
+                    <ProjectCard
+                      key={`${project.title}-${index}`}
+                      {...project}
+                      onEdit={() => handleEditProject(index)}
+                      onDelete={() => handleDeleteProject(index)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Tasks Page */}
+        {activePage === "My Tasks" && <Tasks />}
+
+        {/* Projects Page */}
+        {activePage === "Projects" && (
+          <div>
+            <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h1 className="text-2xl font-bold text-slate-900">
+                  All Projects
+                </h1>
+                <p className="mt-1 text-sm text-slate-500">
+                  Manage and track all your projects.
+                </p>
+              </div>
+
+              <button
+                onClick={openCreateModal}
+                className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
+                <Plus size={18} />
+                Create Project
+              </button>
+            </div>
+
+            {projects.length === 0 ? (
+              <p className="rounded-xl bg-white p-8 text-center text-slate-500">
+                No projects available.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {projects.map((project, index) => (
                   <ProjectCard
                     key={`${project.title}-${index}`}
@@ -230,24 +459,24 @@ function App() {
                   />
                 ))}
               </div>
-            </div>
-          </>
-        )}
-
-        {/* Tasks Page */}
-        {activePage === "My Tasks" && <Tasks />}
-
-        {/* Other Pages */}
-        {activePage !== "Dashboard" && activePage !== "My Tasks" && (
-          <div className="mt-8">
-            <h1 className="text-2xl font-bold text-slate-900">
-              {activePage}
-            </h1>
-            <p className="mt-2 text-slate-500">
-              This page is coming soon.
-            </p>
+            )}
           </div>
         )}
+
+        {/* Other Pages */}
+        {activePage !== "Dashboard" &&
+          activePage !== "My Tasks" &&
+          activePage !== "Projects" && (
+            <div className="mt-8 rounded-2xl bg-white p-8">
+              <h1 className="text-2xl font-bold text-slate-900">
+                {activePage}
+              </h1>
+
+              <p className="mt-2 text-slate-500">
+                This page is coming soon.
+              </p>
+            </div>
+          )}
       </main>
 
       {/* Create / Edit Project Modal */}

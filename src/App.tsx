@@ -1,4 +1,4 @@
-
+import Settings from "./pages/Settings";
 import { useEffect, useState } from "react";
 import {
   FolderKanban,
@@ -140,11 +140,11 @@ function App() {
   const averageProgress =
     projects.length > 0
       ? Math.round(
-          projects.reduce(
-            (total, project) => total + project.progress,
-            0
-          ) / projects.length
-        )
+        projects.reduce(
+          (total, project) => total + project.progress,
+          0
+        ) / projects.length
+      )
       : 0;
 
   const completedProjects = projects.filter(
@@ -187,20 +187,20 @@ function App() {
     const formattedDeadline = Number.isNaN(parsedDeadline.getTime())
       ? newProject.deadline
       : parsedDeadline.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        });
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
 
     if (editingProjectIndex !== null) {
       setProjects((previousProjects) =>
         previousProjects.map((project, index) =>
           index === editingProjectIndex
             ? {
-                ...project,
-                ...newProject,
-                deadline: formattedDeadline,
-              }
+              ...project,
+              ...newProject,
+              deadline: formattedDeadline,
+            }
             : project
         )
       );
@@ -484,21 +484,25 @@ function App() {
         {/* Team */}
         {activePage === "Team" && <Team />}
 
+        {/* Settings */}
+        {activePage === "Settings" && <Settings />}
+
         {/* Other Pages */}
-        {activePage !== "Dashboard" &&
-          activePage !== "My Tasks" &&
-          activePage !== "Projects" &&
-          activePage !== "Analytics" &&
-          activePage !== "Team" && (
-            <div className="mt-8 rounded-2xl bg-white p-8">
-              <h1 className="text-2xl font-bold text-slate-900">
-                {activePage}
-              </h1>
-              <p className="mt-2 text-slate-500">
-                This page is coming soon.
-              </p>
-            </div>
-          )}
+{activePage !== "Dashboard" &&
+  activePage !== "My Tasks" &&
+  activePage !== "Projects" &&
+  activePage !== "Analytics" &&
+  activePage !== "Team" &&
+  activePage !== "Settings" && (
+    <div className="mt-8 rounded-2xl bg-white p-8">
+      <h1 className="text-2xl font-bold text-slate-900">
+        {activePage}
+      </h1>
+      <p className="mt-2 text-slate-500">
+        This page is coming soon.
+      </p>
+    </div>
+  )}
       </main>
 
       <CreateProjectModal

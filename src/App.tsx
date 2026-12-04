@@ -1,4 +1,3 @@
-import Settings from "./pages/Settings";
 import { useEffect, useState } from "react";
 import {
   FolderKanban,
@@ -11,6 +10,9 @@ import {
   Search,
 } from "lucide-react";
 
+
+import HelpSupport from "./pages/HelpSupport";
+import Settings from "./pages/Settings";
 import Tasks from "./pages/Tasks";
 import Analytics from "./pages/Analytics";
 import Team from "./pages/Team";
@@ -487,22 +489,26 @@ function App() {
         {/* Settings */}
         {activePage === "Settings" && <Settings />}
 
+        {/* Help & Support */}
+        {activePage === "Help & Support" && <HelpSupport />}
+
         {/* Other Pages */}
-{activePage !== "Dashboard" &&
-  activePage !== "My Tasks" &&
-  activePage !== "Projects" &&
-  activePage !== "Analytics" &&
-  activePage !== "Team" &&
-  activePage !== "Settings" && (
-    <div className="mt-8 rounded-2xl bg-white p-8">
-      <h1 className="text-2xl font-bold text-slate-900">
-        {activePage}
-      </h1>
-      <p className="mt-2 text-slate-500">
-        This page is coming soon.
-      </p>
-    </div>
-  )}
+        {activePage !== "Dashboard" &&
+          activePage !== "My Tasks" &&
+          activePage !== "Projects" &&
+          activePage !== "Analytics" &&
+          activePage !== "Team" &&
+          activePage !== "Settings" &&
+          activePage !== "Help & Support" && (
+            <div className="mt-8 rounded-2xl bg-white p-8">
+              <h1 className="text-2xl font-bold text-slate-900">
+                {activePage}
+              </h1>
+              <p className="mt-2 text-slate-500">
+                This page is coming soon.
+              </p>
+            </div>
+          )}
       </main>
 
       <CreateProjectModal
